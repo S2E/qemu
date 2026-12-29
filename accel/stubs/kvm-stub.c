@@ -143,3 +143,28 @@ int kvm_create_guest_memfd(uint64_t size, uint64_t flags, Error **errp)
 {
     return -ENOSYS;
 }
+
+int kvm_register_fixed_memory_region(const char *name, uintptr_t start, uint64_t size, int shared_concrete)
+{
+    return -1;
+}
+
+int kvm_has_mem_rw(void)
+{
+    return 0;
+}
+
+int kvm_mem_rw(void *dest, const void *source, uint64_t size, int is_write)
+{
+    return -1;
+}
+
+int kvm_has_disk_rw(void)
+{
+    return 0;
+}
+
+int kvm_disk_rw(void *buffer, uint64_t sector, int count, int is_write)
+{
+    return -1;
+}
