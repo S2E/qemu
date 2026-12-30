@@ -1078,10 +1078,8 @@ static void *rom_set_mr(Rom *rom, Object *owner, const char *name, bool ro)
 
 
     uint64_t sz = memory_region_size(rom->mr);
-    if (sz & 0xfff) {
-        sz += 0x1000;
-        sz &= ~0xfff;
-    }
+    /* The RAM block uses whole host pages, and savevm accesses all of them */
+    sz = ROUND_UP(sz, qemu_real_host_page_size());
 
     kvm_register_fixed_memory_region(name, (uintptr_t) data, sz, 1);
 
