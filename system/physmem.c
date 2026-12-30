@@ -3534,8 +3534,11 @@ void address_space_flush_icache_range(AddressSpace *as, hwaddr addr, hwaddr len)
      * triggered from within the guest. For TCG we are always cache coherent,
      * so there is no need to flush anything. For KVM / Xen we need to flush
      * the host's instruction cache at least.
+     *
+     * S2E: libs2e translates the guest code too, so the host never executes
+     * the guest memory.
      */
-    if (tcg_enabled()) {
+    if (tcg_enabled() || kvm_dbt_enabled()) {
         return;
     }
 

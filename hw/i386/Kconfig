@@ -171,4 +171,5 @@ config VMMOUSE
 config XEN_EMU
     bool
     default y
-    depends on KVM && I386
+    # S2E: it needs an eventfd, which only Linux has
+    depends on KVM && I386 && LINUX

@@ -2058,7 +2058,7 @@ static void kvm_mem_ioeventfd_add(MemoryListener *listener,
                                   bool match_data, uint64_t data,
                                   EventNotifier *e)
 {
-    int fd = event_notifier_get_fd(e);
+    int fd = event_notifier_get_wfd(e);
     int r;
 
     r = kvm_set_ioeventfd_mmio(fd, section->offset_within_address_space,
@@ -2076,7 +2076,7 @@ static void kvm_mem_ioeventfd_del(MemoryListener *listener,
                                   bool match_data, uint64_t data,
                                   EventNotifier *e)
 {
-    int fd = event_notifier_get_fd(e);
+    int fd = event_notifier_get_wfd(e);
     int r;
 
     r = kvm_set_ioeventfd_mmio(fd, section->offset_within_address_space,
@@ -2094,7 +2094,7 @@ static void kvm_io_ioeventfd_add(MemoryListener *listener,
                                  bool match_data, uint64_t data,
                                  EventNotifier *e)
 {
-    int fd = event_notifier_get_fd(e);
+    int fd = event_notifier_get_wfd(e);
     int r;
 
     r = kvm_set_ioeventfd_pio(fd, section->offset_within_address_space,
@@ -2113,7 +2113,7 @@ static void kvm_io_ioeventfd_del(MemoryListener *listener,
                                  EventNotifier *e)
 
 {
-    int fd = event_notifier_get_fd(e);
+    int fd = event_notifier_get_wfd(e);
     int r;
 
     r = kvm_set_ioeventfd_pio(fd, section->offset_within_address_space,
@@ -3737,17 +3737,20 @@ static void kvm_cpu_kick_self(void)
 
 static void kvm_eat_signals(CPUState *cpu)
 {
+#ifdef CONFIG_LINUX
     struct timespec ts = { 0, 0 };
     siginfo_t siginfo;
     sigset_t waitset;
     sigset_t chkset;
     int r;
+#endif
 
     if (kvm_immediate_exit) {
         qatomic_set(&cpu->kvm_run->immediate_exit, 0);
         return;
     }
 
+#ifdef CONFIG_LINUX
     sigemptyset(&waitset);
     sigaddset(&waitset, SIG_IPI);
 
@@ -3764,6 +3767,10 @@ static void kvm_eat_signals(CPUState *cpu)
             exit(1);
         }
     } while (sigismember(&chkset, SIG_IPI));
+#else
+    /* S2E: sigtimedwait() is not portable. libs2e supports immediate_exit. */
+    g_assert_not_reached();
+#endif
 }
 
 int kvm_convert_memory(hwaddr start, hwaddr size, bool to_private)

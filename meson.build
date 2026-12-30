@@ -291,6 +291,13 @@ elif cpu == 'loongarch64'
 else
   kvm_targets = []
 endif
+# S2E: libs2e emulates /dev/kvm for x86 guests in user space, on any host
+s2e_kvm = get_option('s2e_kvm')
+if s2e_kvm
+  kvm_targets = ['i386-softmmu', 'x86_64-softmmu']
+endif
+have_kvm = get_option('kvm').allowed() and (host_os == 'linux' or s2e_kvm)
+
 accelerator_targets = { 'CONFIG_KVM': kvm_targets }
 
 if cpu == 'x86_64'
@@ -772,7 +779,17 @@ if 'objc' in all_languages
   add_project_arguments(objc.get_supported_arguments(qemu_common_flags + warn_flags),
                         native: false, language: 'objc')
 endif
-if host_os == 'linux'
+if s2e_kvm
+  # S2E: these must come first, because linux-headers/asm in the build folder
+  # has the headers of the host CPU instead of those of the guest.
+  if host_os != 'linux'
+    add_project_arguments('-isystem', meson.current_source_dir() / 'linux-headers-s2e/compat',
+                          language: all_languages)
+  endif
+  add_project_arguments('-isystem', meson.current_source_dir() / 'linux-headers-s2e',
+                        language: all_languages)
+endif
+if host_os == 'linux' or s2e_kvm
   add_project_arguments('-isystem', meson.current_source_dir() / 'linux-headers',
                         '-isystem', 'linux-headers',
                         language: all_languages)
@@ -862,7 +879,7 @@ endif
 ###############################################
 
 accelerators = []
-if get_option('kvm').allowed() and host_os == 'linux'
+if have_kvm
   accelerators += 'CONFIG_KVM'
 endif
 
@@ -2426,10 +2443,11 @@ endif
 config_host_data.set('HOST_' + host_arch.to_upper(), 1)
 
 kvm_targets_c = '""'
-if get_option('kvm').allowed() and host_os == 'linux'
+if have_kvm
   kvm_targets_c = '"' + '" ,"'.join(kvm_targets) + '"'
 endif
 config_host_data.set('CONFIG_KVM_TARGETS', kvm_targets_c)
+config_host_data.set('CONFIG_S2E_KVM', s2e_kvm)
 
 if get_option('module_upgrades') and not enable_modules
   error('Cannot enable module-upgrades as modules are not enabled')
@@ -4268,7 +4286,7 @@ foreach target : target_dirs
   link_args = emulator_link_args
 
   target_inc = [include_directories('target' / config_target['TARGET_BASE_ARCH'])]
-  if host_os == 'linux'
+  if host_os == 'linux' or s2e_kvm
     target_inc += include_directories('linux-headers', is_system: true)
   endif
   if target.endswith('-softmmu')

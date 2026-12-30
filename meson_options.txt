@@ -73,6 +73,8 @@ option('malloc', type : 'combo', choices : ['system', 'tcmalloc', 'jemalloc'],
 
 option('kvm', type: 'feature', value: 'auto',
        description: 'KVM acceleration support')
+option('s2e_kvm', type: 'boolean', value: false,
+       description: 'build KVM support for x86 guests on any host, for use with libs2e')
 option('mshv', type: 'feature', value: 'auto',
        description: 'MSHV acceleration support')
 option('whpx', type: 'feature', value: 'auto',
