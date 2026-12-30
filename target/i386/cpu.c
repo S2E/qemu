@@ -2255,6 +2255,9 @@ void host_cpuid(uint32_t function, uint32_t count,
                  : "=a"(vec[0]), "=b"(vec[1]),
                    "=c"(vec[2]), "=d"(vec[3])
                  : "0"(function), "c"(count) : "cc");
+#elif defined(CONFIG_S2E_KVM)
+    /* S2E: the x86 CPU on which the guest runs is that of libs2e */
+    kvm_arch_get_host_cpuid(kvm_state, function, count, vec);
 #else
     abort();
 #endif

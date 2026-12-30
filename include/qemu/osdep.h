@@ -556,7 +556,7 @@ int qemu_shm_alloc(size_t size, Error **errp);
 int madvise(char *, size_t, int);
 #endif
 
-#if defined(CONFIG_LINUX)
+#if defined(CONFIG_LINUX) || defined(CONFIG_S2E_KVM)
 #ifndef BUS_MCEERR_AR
 #define BUS_MCEERR_AR 4
 #endif

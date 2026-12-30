@@ -392,6 +392,19 @@ static struct kvm_cpuid2 *get_supported_cpuid(KVMState *s)
     return cpuid;
 }
 
+/* S2E: return the unmodified CPUID leaf that libs2e supports, or 0s */
+void kvm_arch_get_host_cpuid(KVMState *s, uint32_t function, uint32_t index,
+                             uint32_t vec[4])
+{
+    struct kvm_cpuid_entry2 *entry =
+        cpuid_find_entry(get_supported_cpuid(s), function, index);
+
+    vec[0] = entry ? entry->eax : 0;
+    vec[1] = entry ? entry->ebx : 0;
+    vec[2] = entry ? entry->ecx : 0;
+    vec[3] = entry ? entry->edx : 0;
+}
+
 static bool host_tsx_broken(void)
 {
     int family, model, stepping;\
@@ -3500,7 +3513,9 @@ int kvm_arch_init(MachineState *ms, KVMState *s)
     }
 
     uname(&utsname);
-    lm_capable_kernel = strcmp(utsname.machine, "x86_64") == 0;
+    /* S2E: libs2e supports 64-bit guests on any host */
+    lm_capable_kernel = strcmp(utsname.machine, "x86_64") == 0 ||
+                        kvm_dbt_enabled();
 
     ret = kvm_vm_set_identity_map_addr(s, KVM_IDENTITY_BASE);
     if (ret < 0) {
@@ -6922,7 +6937,11 @@ void kvm_request_xsave_components(X86CPU *cpu, uint64_t mask)
 
     while (mask) {
         int bit = ctz64(mask);
+#ifdef SYS_arch_prctl
         int rc = syscall(SYS_arch_prctl, ARCH_REQ_XCOMP_GUEST_PERM, bit);
+#else
+        int rc = -1;
+#endif
         if (rc) {
             /*
              * Older kernel version (<5.17) do not support
