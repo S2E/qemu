@@ -425,23 +425,34 @@ static QemuCond qemu_cpu_cond;
 static QemuCond qemu_pause_cond;
 
 #ifdef CONFIG_POSIX
+/*
+ * True when fork_prepare() acquired the BQL in this thread. A vCPU thread may
+ * already hold the BQL when it forks, e.g., when slirp spawns a guestfwd
+ * command while the vCPU thread emulates a write to the network card. The
+ * fork handlers must then leave the BQL to the caller.
+ */
+static __thread bool fork_acquired_bql;
+
 static void fork_prepare(void)
 {
-    if (qemu_in_vcpu_thread()) {
+    if (qemu_in_vcpu_thread() && !bql_locked()) {
         bql_lock();
+        fork_acquired_bql = true;
     }
 }
 
 static void fork_done_parent(void)
 {
-    if (qemu_in_vcpu_thread()) {
+    if (fork_acquired_bql) {
+        fork_acquired_bql = false;
         bql_unlock();
     }
 }
 
 static void fork_done_child(void)
 {
-    if (qemu_in_vcpu_thread()) {
+    if (fork_acquired_bql) {
+        fork_acquired_bql = false;
         /*
          * fork_prepare() acquired the BQL in the vCPU thread, so the TLS
          * tracking considers it locked. Reset the tracking first, then
